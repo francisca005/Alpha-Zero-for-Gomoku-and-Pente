@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <title>Gomoku / Pente – AlphaZero UI</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    :root {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f172a;
+      color: #e5e7eb;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: minmax(260px, 320px) minmax(280px, 1fr);
+      gap: 24px;
+      padding: 24px;
+      width: 100%;
+      max-width: 1200px;
+      box-sizing: border-box;
+    }
+
+    .panel {
+      background: rgba(15, 23, 42, 0.9);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      backdrop-filter: blur(16px);
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    h1 span.logo-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #22c55e, #06b6d4);
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.7);
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: #9ca3af;
+      margin-bottom: 16px;
+    }
+
+    .field-group {
+      margin-bottom: 14px;
+    }
+
+    .field-label {
+      font-size: 0.85rem;
+      color: #9ca3af;
+      margin-bottom: 6px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      background: #1e293b;
+      color: #e5e7eb;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #22c55e, #06b6d4);
+      color: #0b1120;
+      font-weight: 600;
+      box-shadow: 0 10px 20px rgba(34, 197, 94, 0.35);
+    }
+
+    button.secondary {
+      background: #111827;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+      box-shadow: none;
+      transform: none;
+    }
+
+    button:not(:disabled):hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+    }
+
+    .radio-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .radio-pill {
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.6);
+      font-size: 0.8rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .radio-pill input {
+      display: none;
+    }
+
+    .radio-pill.active {
+      background: rgba(34, 197, 94, 0.1);
+      border-color: #22c55e;
+      color: #bbf7d0;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.75rem;
+      color: #9ca3af;
+      margin-top: 4px;
+    }
+
+    .chip {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(31, 41, 55, 0.9);
+    }
+
+    .status {
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(55, 65, 81, 0.8);
+      font-size: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .status-line-strong {
+      font-weight: 600;
+    }
+
+    .status-line-muted {
+      color: #9ca3af;
+    }
+
+    .status-inline {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: #22c55e;
+      box-shadow: 0 0 6px rgba(34, 197, 94, 0.8);
+    }
+
+    .board-wrapper {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      height: 100%;
+    }
+
+    .board-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      color: #9ca3af;
+    }
+
+    .board-container {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: auto;
+    }
+
+    .board {
+      --cell-size: 32px; 
+
+      position: relative;
+      display: grid;
+      touch-action: none;
+      user-select: none;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.55);
+      border-radius: 16px;
+      padding: 16px;
+      border: 2px solid rgba(30, 64, 175, 0.6);
+
+      background-color: #fbbf24;
+      background-image:
+        radial-gradient(circle at top left, #fef3c7 0, #fbbf24 35%, #b45309 85%),
+        repeating-linear-gradient(
+          to right,
+          rgba(15, 23, 42, 0.7) 0,
+          rgba(15, 23, 42, 0.7) 1px,
+          transparent 1px,
+          transparent var(--cell-size)
+        ),
+        repeating-linear-gradient(
+          to bottom,
+          rgba(15, 23, 42, 0.7) 0,
+          rgba(15, 23, 42, 0.7) 1px,
+          transparent 1px,
+          transparent var(--cell-size)
+        );
+      background-blend-mode: multiply;
+    }
+
+    .board-cell {
+      width: var(--cell-size);
+      height: var(--cell-size);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .stone {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      box-shadow: 0 10px 16px rgba(0, 0, 0, 0.55);
+      position: relative;
+    }
+
+    .stone.black {
+      background: radial-gradient(circle at 30% 25%, #f9fafb 0, #111827 40%, #020617 100%);
+    }
+
+    .stone.white {
+      background: radial-gradient(circle at 30% 25%, #ffffff 0, #e5e7eb 40%, #9ca3af 100%);
+      box-shadow: 0 8px 14px rgba(15, 23, 42, 0.55);
+    }
+
+    .cell-disabled {
+      cursor: default;
+    }
+
+    .last-move-ring {
+      position: absolute;
+      inset: 3px;
+      border-radius: 999px;
+      border: 2px solid rgba(56, 189, 248, 0.85);
+      pointer-events: none;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+    }
+
+    .win-highlight {
+      position: absolute;
+      inset: 4px;
+      border-radius: 999px;
+      border: 2px solid rgba(234, 179, 8, 0.95); 
+      box-shadow: 0 0 14px rgba(250, 204, 21, 0.95);
+      pointer-events: none;
+    }
+
+    .tag {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      border: 1px solid rgba(148, 163, 184, 0.6);
+    }
+
+    .tag.black { color: #f9fafb; border-color: #f9fafb; }
+    .tag.white { color: #e5e7eb; }
+
+    .error {
+      margin-top: 6px;
+      font-size: 0.8rem;
+      color: #fecaca;
+    }
+
+    .menu-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at top, rgba(30, 64, 175, 0.5), rgba(15, 23, 42, 0.98));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+    }
+
+    .menu-panel {
+      max-width: 420px;
+      width: 100%;
+    }
+
+    @media (max-width: 840px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+      .board {
+        transform: scale(0.9);
+      }
+    }
+
+    @media (max-width: 600px) {
+      .board {
+        transform: scale(0.8);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Painel do jogo (informação + status) -->
+    <div class="panel">
+      <h1><span class="logo-dot"></span> Narabe Web</h1>
+      <div class="subtitle">Gomoku / Pente com o teu AlphaZero+MCTS 🙂</div>
+
+      <div class="field-group">
+        <div class="field-label">Informações da partida</div>
+        <div class="chips">
+          <span class="chip" id="info-mode">Modo: —</span>
+          <span class="chip" id="info-rules">Jogo: —</span>
+          <span class="chip" id="info-human">Humano: —</span>
+          <span class="chip" id="info-size">Tabuleiro: —</span>
+        </div>
+      </div>
+
+      <div class="status" id="status-box">
+        <div class="status-inline">
+          <span class="dot"></span>
+          <span class="status-line-strong" id="status-main">Sem jogo em curso.</span>
+        </div>
+        <div class="status-line-muted" id="status-sub">
+          Vai ao menu inicial para começar um jogo.
+        </div>
+        <div class="status-inline" style="margin-top:6px;">
+          <span class="tag black">● Player 1</span>
+          <span class="tag white">○ Player 2</span>
+        </div>
+      </div>
+
+      <div class="field-group" style="margin-top: 16px;">
+        <div class="btn-row">
+          <button id="btn-back-menu" class="secondary">
+            ⬅ Voltar ao menu inicial
+          </button>
+        </div>
+      </div>
+
+      <div class="error" id="error-box" style="display:none;"></div>
+    </div>
+
+    <!-- Tabuleiro -->
+    <div class="panel">
+      <div class="board-wrapper">
+        <div class="board-header">
+          <div id="board-info-left">Nenhum jogo.</div>
+          <div id="board-info-right"></div>
+        </div>
+        <div class="board-container">
+          <div id="board" class="board"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MENU INICIAL (overlay) -->
+  <div id="menu-overlay" class="menu-overlay">
+    <div class="panel menu-panel">
+      <h1><span class="logo-dot"></span> Narabe Web</h1>
+      <div class="subtitle">Escolhe o modo e o jogo para começar</div>
+
+      <div class="field-group">
+        <div class="field-label">Modo de jogo</div>
+        <div class="radio-row" id="mode-choices">
+          <label class="radio-pill active">
+            <input type="radio" name="mode" value="human-vs-ai" checked />
+            👤 Humano vs AI
+          </label>
+          <label class="radio-pill">
+            <input type="radio" name="mode" value="ai-vs-ai" />
+            🤖 vs 🤖
+          </label>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <div class="field-label">Jogo</div>
+        <div class="radio-row" id="rules-choices">
+          <label class="radio-pill active">
+            <input type="radio" name="rules" value="gomoku" checked />
+            Gomoku (5 em linha)
+          </label>
+          <label class="radio-pill">
+            <input type="radio" name="rules" value="pente" />
+            Pente (com capturas)
+          </label>
+        </div>
+      </div>
+
+      <div class="field-group" id="human-side-group">
+        <div class="field-label">Lado do humano</div>
+        <div class="radio-row" id="side-choices">
+          <label class="radio-pill active">
+            <input type="radio" name="humanSide" value="1" checked />
+            ● Jogador 1 (preto, começa)
+          </label>
+          <label class="radio-pill">
+            <input type="radio" name="humanSide" value="2" />
+            ○ Jogador 2 (branco)
+          </label>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <div class="field-label">Tamanho do tabuleiro</div>
+        <div class="chips">
+          <span class="chip">15x15 (oficial)</span>
+          <span class="chip">Baseado no teu motor actual</span>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <div class="btn-row">
+          <button id="btn-new-game" class="primary">
+            🎮 Novo jogo
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "/api";
+
+    const boardEl = document.getElementById("board");
+    const statusMainEl = document.getElementById("status-main");
+    const statusSubEl = document.getElementById("status-sub");
+    const errorBoxEl = document.getElementById("error-box");
+    const boardInfoLeftEl = document.getElementById("board-info-left");
+    const boardInfoRightEl = document.getElementById("board-info-right");
+    const btnNewGame = document.getElementById("btn-new-game");
+    const btnBackMenu = document.getElementById("btn-back-menu");
+    const humanSideGroup = document.getElementById("human-side-group");
+    const menuOverlay = document.getElementById("menu-overlay");
+
+    const infoModeEl = document.getElementById("info-mode");
+    const infoRulesEl = document.getElementById("info-rules");
+    const infoHumanEl = document.getElementById("info-human");
+    const infoSizeEl = document.getElementById("info-size");
+
+    let gameState = null;
+    let aiLoopTimer = null;
+
+    function getSelectedRadio(name) {
+      const el = document.querySelector(`input[name="${name}"]:checked`);
+      return el ? el.value : null;
+    }
+
+    function computeWinningLine(board, player) {
+      if (!board || !board.length) return null;
+      const H = board.length;
+      const W = board[0].length;
+
+      const dirs = [
+        [0, 1],   // horizontal →
+        [1, 0],   // vertical ↓
+        [1, 1],   // diagonal ↘
+        [1, -1],  // diagonal ↙
+      ];
+
+      for (let r = 0; r < H; r++) {
+        for (let c = 0; c < W; c++) {
+          if (board[r][c] !== player) continue;
+
+          for (const [dr, dc] of dirs) {
+            const cells = [[r, c]];
+            let ok = true;
+
+            for (let k = 1; k < 5; k++) {
+              const rr = r + dr * k;
+              const cc = c + dc * k;
+              if (rr < 0 || rr >= H || cc < 0 || cc >= W || board[rr][cc] !== player) {
+                ok = false;
+                break;
+              }
+              cells.push([rr, cc]);
+            }
+
+            if (ok && cells.length === 5) {
+              return cells;
+            }
+          }
+        }
+      }
+      return null;
+    }
+
+    function setupPillGroup(containerId) {
+      const container = document.getElementById(containerId);
+      container.addEventListener("click", (e) => {
+        const label = e.target.closest(".radio-pill");
+        if (!label) return;
+        const input = label.querySelector("input[type=radio]");
+        if (!input) return;
+        input.checked = true;
+        container.querySelectorAll(".radio-pill").forEach(l => l.classList.remove("active"));
+        label.classList.add("active");
+
+        if (containerId === "mode-choices") {
+          const modeVal = getSelectedRadio("mode");
+          humanSideGroup.style.display = modeVal === "human-vs-ai" ? "block" : "none";
+
+          if (modeVal !== "ai-vs-ai") {
+            stopAiLoop();
+          } else if (modeVal === "ai-vs-ai" && gameState && !gameOver()) {
+            scheduleNextAiMove();
+          }
+        }
+      });
+    }
+
+    setupPillGroup("mode-choices");
+    setupPillGroup("rules-choices");
+    setupPillGroup("side-choices");
+
+    function renderBoard() {
+      if (!gameState) {
+        boardEl.innerHTML = "";
+        return;
+      }
+
+      const board = gameState.board;
+      const size = gameState.boardSize;
+      boardEl.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+      boardEl.innerHTML = "";
+
+      const isHumanVsAi = gameState.mode === "human-vs-ai";
+      const humanPlayer = gameState.humanPlayer;
+      const currentPlayer = gameState.currentPlayer;
+      const winningLine = gameState.winningLine || [];
+
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const cell = document.createElement("div");
+          cell.className = "board-cell";
+          cell.dataset.row = r;
+          cell.dataset.col = c;
+
+          const val = board[r][c];
+          if (val === 1 || val === 2) {
+            const stone = document.createElement("div");
+            stone.className = "stone " + (val === 1 ? "black" : "white");
+            cell.appendChild(stone);
+          }
+
+          if (
+            gameState.lastMove &&
+            gameState.lastMove[0] === r &&
+            gameState.lastMove[1] === c
+          ) {
+            const ring = document.createElement("div");
+            ring.className = "last-move-ring";
+            cell.appendChild(ring);
+          }
+
+          if (
+            isHumanVsAi &&
+            !gameOver() &&
+            currentPlayer === humanPlayer &&
+            val === 0
+          ) {
+            cell.addEventListener("click", onCellClick);
+          } else {
+            cell.classList.add("cell-disabled");
+          }
+
+          const isWinningCell = winningLine.some(
+            ([wr, wc]) => wr === r && wc === c
+          );
+          if (isWinningCell) {
+            const hl = document.createElement("div");
+            hl.className = "win-highlight";
+            cell.appendChild(hl);
+          }
+
+          boardEl.appendChild(cell);
+        }
+      }
+    }
+
+    function gameOver() {
+      if (!gameState) return false;
+      return !!(gameState.winner || gameState.draw);
+    }
+
+    function updateStatus(info) {
+      if (!gameState) {
+        statusMainEl.textContent = "Sem jogo em curso.";
+        statusSubEl.textContent = "Vai ao menu inicial para começar um jogo.";
+        boardInfoLeftEl.textContent = "Nenhum jogo.";
+        boardInfoRightEl.textContent = "";
+
+        infoModeEl.textContent = "Modo: —";
+        infoRulesEl.textContent = "Jogo: —";
+        infoHumanEl.textContent = "Humano: —";
+        infoSizeEl.textContent = "Tabuleiro: —";
+
+        return;
+      }
+
+      const modeLabel = gameState.mode === "human-vs-ai" ? "Humano vs AI" : "AI vs AI";
+      const rulesLabel = gameState.rules === "gomoku" ? "Gomoku" : "Pente";
+      boardInfoLeftEl.textContent = `${rulesLabel} – ${modeLabel}`;
+      boardInfoRightEl.textContent = `Turno ${gameState.turn} · Jogador ${gameState.currentPlayer}`;
+
+      infoModeEl.textContent = `Modo: ${modeLabel}`;
+      infoRulesEl.textContent = `Jogo: ${rulesLabel}`;
+      infoHumanEl.textContent =
+        gameState.mode === "human-vs-ai"
+          ? `Humano: Player ${gameState.humanPlayer}`
+          : "Humano: — (AI vs AI)";
+      infoSizeEl.textContent = `Tabuleiro: ${gameState.boardSize}x${gameState.boardSize}`;
+
+      if (info?.error) {
+        showError(info.error);
+      } else {
+        hideError();
+      }
+
+      if (info?.winner) {
+        const winner = info.winner;
+        if (!gameState.winningLine) {
+          const line = computeWinningLine(gameState.board, winner);
+          if (line) {
+            gameState.winningLine = line;
+            renderBoard();  
+          }
+        }
+
+        statusMainEl.textContent = `Vitória do Player ${winner} (${winner === 1 ? "●" : "○"})`;
+        statusSubEl.textContent = "Clica em “Voltar ao menu inicial” para recomeçar.";
+      } else if (info?.draw) {
+        statusMainEl.textContent = "Empate!";
+        statusSubEl.textContent = "Tabuleiro cheio. Volta ao menu para novo jogo.";
+      } else {
+        const cp = gameState.currentPlayer;
+        if (gameState.mode === "human-vs-ai") {
+          const humanSide = gameState.humanPlayer;
+          const turnOwner =
+            cp === humanSide
+              ? "Tua vez de jogar."
+              : "A aguardar jogada do AI...";
+          statusMainEl.textContent = `Turno ${gameState.turn} – Player ${cp} (${cp === 1 ? "●" : "○"})`;
+          statusSubEl.textContent = turnOwner;
+        } else {
+          statusMainEl.textContent = `Turno ${gameState.turn} – AI (${cp === 1 ? "●" : "○"})`;
+          statusSubEl.textContent = "Partida AI vs AI em curso (automático).";
+        }
+      }
+    }
+
+    function showError(msg) {
+      errorBoxEl.style.display = "block";
+      errorBoxEl.textContent = msg;
+    }
+
+    function hideError() {
+      errorBoxEl.style.display = "none";
+      errorBoxEl.textContent = "";
+    }
+
+    function stopAiLoop() {
+      if (aiLoopTimer !== null) {
+        clearTimeout(aiLoopTimer);
+        aiLoopTimer = null;
+      }
+    }
+
+    async function scheduleNextAiMove(delayMs = 600) {
+      if (!gameState || gameState.mode !== "ai-vs-ai" || gameOver()) {
+        return;
+      }
+
+      aiLoopTimer = setTimeout(async () => {
+        try {
+          const resp = await fetch(`${API_BASE}/ai-step`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ gameId: gameState.gameId }),
+          });
+
+          if (!resp.ok) {
+            const errData = await resp.json().catch(() => ({}));
+            throw new Error(errData.error || "Erro ao avançar AI.");
+          }
+
+          const data = await resp.json();
+          gameState = {
+            ...gameState,
+            ...data,
+            winner: data.winner || null,
+            draw: data.draw || false,
+          };
+
+          renderBoard();
+          updateStatus({ winner: gameState.winner, draw: gameState.draw });
+
+          if (!gameOver()) {
+            scheduleNextAiMove(delayMs);
+          } else {
+            stopAiLoop();
+          }
+        } catch (err) {
+          console.error(err);
+          showError(err.message);
+          stopAiLoop();
+        }
+      }, delayMs);
+    }
+
+    btnNewGame.addEventListener("click", async () => {
+      const mode = getSelectedRadio("mode");
+      const rules = getSelectedRadio("rules");
+      const humanSide = parseInt(getSelectedRadio("humanSide") || "1", 10);
+
+      hideError();
+      stopAiLoop();  
+
+      statusMainEl.textContent = "A criar jogo...";
+      statusSubEl.textContent = "A inicializar o motor AlphaZero+MCTS.";
+
+      try {
+        const payload = {
+          mode,
+          rules,
+          boardSize: 15,
+        };
+        if (mode === "human-vs-ai") {
+          payload.humanPlayer = humanSide;
+        }
+
+        const resp = await fetch(`${API_BASE}/new-game`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        if (!resp.ok) {
+          throw new Error("Falha a criar jogo. Verifica se o servidor Flask está a correr.");
+        }
+        const data = await resp.json();
+        gameState = {
+          ...data,
+          winner: data.winner || null,
+          draw: data.draw || false,
+          winningLine: null,
+        };
+
+        menuOverlay.style.display = "none";
+
+        renderBoard();
+        updateStatus({ winner: gameState.winner, draw: gameState.draw });
+
+        if (gameState.mode === "ai-vs-ai" && !gameOver()) {
+          scheduleNextAiMove();
+        }
+      } catch (err) {
+        console.error(err);
+        showError(err.message);
+        gameState = null;
+        renderBoard();
+        updateStatus();
+      }
+    });
+
+    btnBackMenu.addEventListener("click", () => {
+      stopAiLoop();
+      gameState = null;
+      renderBoard();
+      updateStatus();
+      menuOverlay.style.display = "flex";
+    });
+
+    async function onCellClick(e) {
+      if (!gameState || gameOver()) return;
+
+      const cell = e.currentTarget;
+      const row = parseInt(cell.dataset.row, 10);
+      const col = parseInt(cell.dataset.col, 10);
+
+      hideError();
+      statusSubEl.textContent = "A enviar jogada para o servidor...";
+
+      try {
+        const resp = await fetch(`${API_BASE}/human-move`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            gameId: gameState.gameId,
+            row,
+            col,
+          }),
+        });
+
+        if (!resp.ok) {
+          const errData = await resp.json().catch(() => ({}));
+          throw new Error(errData.error || "Erro ao processar jogada.");
+        }
+
+        const data = await resp.json();
+        gameState = {
+          ...gameState,
+          ...data,
+          winner: data.winner || null,
+          draw: data.draw || false,
+        };
+
+        renderBoard();
+        updateStatus({ winner: gameState.winner, draw: gameState.draw });
+      } catch (err) {
+        console.error(err);
+        showError(err.message);
+      }
+    }
+
+    renderBoard();
+    updateStatus();
+  </script>
+</body>
+</html>
